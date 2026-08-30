@@ -32,6 +32,7 @@ input,textarea,select{box-sizing:border-box;border:1px solid rgba(255,255,255,.2
 .card img.thumb{width:100%;height:90px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0d1118}
 .card .desc{color:#c8d4e6;font-size:12px;min-height:32px;max-height:64px;overflow:auto;margin:4px 0}
 .card .meta{color:var(--skid-muted);font-size:11px;margin:4px 0;word-break:break-all}
+.card .meta.code{max-height:52px;overflow:auto;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);font:11px/1.35 ui-monospace,,SFMono-Regular,,Menlo,,monospace;scrollbar-width:thin}
 .card .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.1);vertical-align:top}
@@ -362,7 +363,7 @@ function renderTracks() {
     card.innerHTML = thumb + '<h3>' + esc(e.name) + '</h3>' +
     '<div class="desc">' + esc(e.description || '') + '</div>' +
     '<div class="meta">best ' + (e.bestLapSeconds != null ? Number(e.bestLapSeconds).toFixed(2) + 's' : '—') + ' · plays ' + fmtNum(e.sampleCount) + ' · views ' + fmtNum(e.viewCount) + ' · 👍' + fmtNum(e.thumbsUp) + ' 👎' + fmtNum(e.thumbsDown) + '</div>' +
-    '<div class="meta">' + esc(e.playUrl) + '</div>' +
+    '<div class="meta code">' + esc(e.playUrl || '') + '</div>' +
     '<div class="meta">by ' + esc(e.author || e.username || '?') + ' · ' + timeAgo(e.createdAt) + '</div>' +
     '<div class="actions">' +
     '<button class="small" data-act="edit" data-id="' + esc(e.id) + '">✏️ Edit</button>' +
