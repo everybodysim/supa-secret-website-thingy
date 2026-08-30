@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skid Circuit — Admin &amp; Debug Console</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root{color-scheme:dark;--skid-muted:#8fa3b8;--skid-accent:#4fa8ff}
+body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;background:radial-gradient(circle at top left,rgba(74,163,255,.18),transparent 32rem),linear-gradient(160deg,#07101e,#121826 55%,#0b1420);color:#e6edf7;min-height:100vh}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 16px 60px}
+h1{margin:0 0 4px;font-size:clamp(28px,4vw,46px);line-height:.95;letter-spacing:-.04em}
+p.sub{margin:0 0 14px;color:var(--skid-muted)}
+.panel{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:16px;margin-bottom:16px}
+.gate{max-width:460px;margin:10vh auto;text-align:center}
+.gate input{width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,.22);background:rgba(8,10,16,.85);color:#e6edf7;border-radius:10px;padding:12px;font:inherit;margin:10px 0}
+.gate .err{color:#ff8d8d;font-size:13px;min-height:18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tab{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font:700 13px sans-serif}
+.tab.active{background:linear-gradient(135deg,rgba(48,198,119,.9),rgba(48,151,255,.85));color:#04130b;border-color:transparent}
+.tabview{display:none}
+.tabview.active{display:block}
+button{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:7px 11px;cursor:pointer;font:700 12px sans-serif}
+button:hover{background:rgba(255,255,255,.22)}
+button.danger{border-color:rgba(255,120,120,.5);color:#ffb3b3}
+button.small{padding:4px 8px;font-size:11px}
+input,textarea,select{box-sizing:border-box;border:1px solid rgba(255,255,255,.22);background:rgba(8,10,16,.85);color:#e6edf7;border-radius:9px;padding:8px;font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px}
+.card h3{margin:0 0 6px;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card img.thumb{width:100%;height:90px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0d1118}
+.card .desc{color:#c8d4e6;font-size:12px;min-height:32px;max-height:64px;overflow:auto;margin:4px 0}
+.card .meta{color:var(--skid-muted);font-size:11px;margin:4px 0;word-break:break-all}
+.card .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.1);vertical-align:top}
+th{color:#bcd3ff;font-size:11px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+pre{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px;overflow:auto;max-height:480px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+.status{min-height:18px;margin-top:8px;color:#93f4b7;font-size:13px}
+.status.err{color:#ff9d9d}
+.insp-row{display:grid;grid-template-columns:110px 90px 1fr 200px;gap:8px;align-items:center;margin:6px 0}
+.insp-row label{font-weight:700;color:#cfe0ff;font-size:12px}
+.ls-row{display:grid;grid-template-columns:minmax(140px,26%) 1fr auto;gap:8px;align-items:start;margin:6px 0;padding:8px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.18)}
+.ls-key{font:700 12px ui-monospace,Menlo,monospace;word-break:break-all;color:#9fd8ff}
+.ls-val{font:11px ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow:auto;color:#d8e2f0}
+.ls-btns{display:flex;flex-direction:column;gap:6px}
+.badge{display:inline-block;font-size:10px;border-radius:999px;padding:2px 7px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);margin:2px 4px 2px 0}
+.tree{margin-left:14px}
+.room{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:10px;margin:6px 0;background:rgba(0,0,0,.18)}
+@media(max-width:760px){.insp-row{grid-template-columns:1fr}.ls-row{grid-template-columns:1fr}.ls-btns{flex-direction:row;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<main id="main-content"><div class="wrap">
+<div id="gatePanel" class="panel gate">
+<div class="skid-nav-brand" style="display:inline-flex;align-items:center;gap:8px;margin-bottom:8px">🛠️ Skid Circuit Admin</div>
+<p class="sub">Owner / debug console. Password-locked — the same admin token the game backends use.</p>
+<input id="passwordInput" type="password" placeholder="Admin password" autocomplete="current-password">
+<div class="row" style="justify-content:center"><button id="unlockBtn">Unlock</button></div>
+<div id="gateError" class="err"></div>
+</div>
+
+<div id="app" hidden>
+<div class="hero" style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+<div><div class="section-kicker" style="color:var(--skid-accent);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em">Owner tools</div><h1>Admin &amp; Debug Console</h1><p class="sub">Manage the track share board, mods, live backends, room data, and this browser's save data.</p></div>
+<div class="row" style="margin:0"><span style="color:var(--skid-muted);font-size:12px" id="tokenBadge">token ✓</span><button id="lockBtn" class="danger">Lock</button></div>
+</div>
+
+<div class="tabs" id="tabs">
+<button class="tab active" data-tab="inspector">🔎 API Inspector</button>
+<button class="tab" data-tab="tracks">🏁 Track Board</button>
+<button class="tab" data-tab="mods">🧩 Mods Board</button>
+<button class="tab" data-tab="coins">🪙 Coins</button>
+<button class="tab" data-tab="clubs">🎗️ Clubs</button>
+<button class="tab" data-tab="leaderboards">📊 Leaderboards</button>
+<button class="tab" data-tab="competitions">🏆 Competitions</button>
+<button class="tab" data-tab="rooms">🔥 Firebase Rooms</button>
+<button class="tab" data-tab="storage">💾 Local Storage</button>
+</div>
+
+<!-- ============ API INSPECTOR ============ -->
+<section class="tabview active" id="view-inspector">
+<div class="panel">
+<h2 style="margin:0 0 8px">API Inspector</h2>
+<p class="sub">Fire any request at any backend with any method / body / headers, and see the exact response. Quick links fill the URL box.</p>
+<div class="row" style="gap:6px;flex-wrap:wrap">
+<span style="font-weight:700;font-size:12px;color:#cfe0ff">Quick links:</span>
+<button class="small" data-qurl="https://racing-track-board-api.ga1010.workers.dev/api/tracks">Tracks list</button>
+<button class="small" data-qurl="https://racing-track-board-api.ga1010.workers.dev/api/admin/verify">Tracks verify</button>
+<button class="small" data-qurl="https://racing-mods-board-api.ga1010.workers.dev/api/mods">Mods list</button>
+<button class="small" data-qurl="https://racing-account-api.ga1010.workers.dev/api/accounts/coins-leaderboard?limit=25">Coins leaderboard</button>
+<button class="small" data-qurl="https://racing-clubs-api.ga1010.workers.dev/clubs">Clubs list</button>
+<button class="small" data-qurl="https://racing-leaderboard-api.ga1010.workers.dev/api/leaderboard?trackId=">Leaderboard (enter trackId)</button>
+<button class="small" data-qurl="https://racing-competitions-api.ga1010.workers.dev/api/competitions/event?tier=1&seed=week1">Competition event</button>
+</div>
+<div class="insp-row"><label>URL</label><input id="inspUrl" style="grid-column:2/-1" placeholder="https://...workers.dev/..."></div>
+<div class="insp-row"><label>Method</label><select id="inspMethod" style="grid-column:2/4"><option>GET</option><option>POST</option><option>PATCH</option><option>DELETE</option><option>PUT</option></select><label>Send admin token</label><input id="inspAuth" type="checkbox" checked style="justify-self:start"></div>
+<div class="insp-row"><label>Body</label><textarea id="inspBody" rows="4" style="grid-column:2/-1;min-height:70px;font:12px ui-monospace,Menlo,monospace" placeholder="Optional JSON body (for POST/PATCH/PUT)"></textarea></div>
+<div class="row"><button id="inspSend">Send request</button><button id="inspClear" class="small">Clear log</button></div>
+<div id="inspLog"></div>
+</div>
+</section>
+
+<!-- ============ TRACK BOARD ============ -->
+<section class="tabview" id="view-tracks">
+<div class="panel">
+<h2 style="margin:0 0 8px">Track Share Board</h2>
+<p class="sub">Every entry on the public track board. Edit name / description / thumbnail (PATCH), or delete (DELETE) — both need your admin token.</p>
+<div class="row"><span id="tracksSummary" style="color:var(--skid-muted);font-size:12px"></span><button id="tracksRefresh">↻ Refresh</button></div>
+<div id="tracksGrid" class="grid" style="margin-top:10px"></div>
+</div>
+</section>
+
+<!-- ============ MODS BOARD ============ -->
+<section class="tabview" id="view-mods">
+<div class="panel">
+<h2 style="margin:0 0 8px">Custom Mods Board</h2>
+<p class="sub">Public mods shared by players. Delete is gated by your admin token (same one the mods worker accepts).</p>
+<div class="row"><span id="modsSummary" style="color:var(--skid-muted);font-size:12px"></span><button id="modsRefresh">↻ Refresh</button></div>
+<div id="modsGrid" class="grid" style="margin-top:10px"></div>
+</div>
+</section>
+
+<!-- ============ COINS ============ -->
+<section class="tabview" id="view-coins">
+<div class="panel">
+<h2 style="margin:0 0 8px">Coin Leaderboard</h2>
+<p class="sub">Accounts worker scans its KV and ranks by coins. Top of the live economy.</p>
+<div class="row"><span id="coinsSummary" style="color:var(--skid-muted);font-size:12px"></span><button id="coinsRefresh">↻ Refresh</button></div>
+<table><thead><tr><th>#</th><th>Player</th><th>Username</th><th>Coins</th></tr></thead><tbody id="coinsBody"></tbody></table>
+</div>
+</section>
+
+<!-- ============ CLUBS ============ -->
+<section class="tabview" id="view-clubs">
+<div class="panel">
+<h2 style="margin:0 0 8px">Clubs</h2>
+<p class="sub">All clubs from the clubs worker — ownerUsername plus member roster per club.</p>
+<div class="row"><span id="clubsSummary" style="color:var(--skid-muted);font-size:12px"></span><button id="clubsRefresh">↻ Refresh</button></div>
+<div id="clubsList"></div>
+</div>
+</section>
+
+<!-- ============ LEADERBOARDS ============ -->
+<section class="tabview" id="view-leaderboards">
+<div class="panel">
+<h2 style="margin:0 0 8px">Leaderboard Lookup</h2>
+<p class="sub">Enter a trackId (the <code>trk-…</code> hash the game computes from a play URL)and pull the ghost leaderboard. The dashboard can compute it for you from the board — use a row's "View LB" button in Track Board.</p>
+<div class="row"><input id="lbTrackId" placeholder="trk-…" style="flex:1;min-width:240px;font:12px ui-monospace,Menlo,monospace"><button id="lbFetch">Fetch leaderboard</button><button id="lbRefresh">↻ Refresh</button></div>
+<div id="lbResult"></div>
+</div>
+</section>
+
+<!-- ============ COMPETITIONS ============ -->
+<section class="tabview" id="view-competitions">
+<div class="panel">
+<h2 style="margin:0 0 8px">Weekly Competitions</h2>
+<p class="sub">Event state per tier for the current week seed — pool, entries, leaderboard, payouts.</p>
+<div class="row"><span id="compSeedLabel" style="color:var(--skid-muted);font-size:12px"></span><button id="compRefresh">↻ Refresh all tiers</button></div>
+<div id="compGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px"></div>
+</div>
+</section>
+
+<!-- ============ FIREBASE ROOMS ============ -->
+<section class="tabview" id="view-rooms">
+<div class="panel">
+<h2 style="margin:0 0 8px">Multiplayer Rooms (Firebase RTDB)</h2>
+<p class="sub">Live host codes under <code>/racing-rooms</code>. Delete a room by host code — it is a plain REST call to the RTDB (no backend involved).</p>
+<div class="row"><span id="roomsSummary" style="color:var(--skid-muted);font-size:12px"></span><button id="roomsRefresh">↻ Refresh</button></div>
+<div id="roomsList"></div>
+</div>
+</section>
+
+<!-- ============ LOCAL STORAGE ============ -->
+<section class="tabview" id="view-storage">
+<div class="panel">
+<h2 style="margin:0 0 8px">Local Storage &amp; Session Storage</h2>
+<p class="sub">Everything this browser has saved for the game — hacks, settings, HUD layout, campaign, editor cells, mods workspace, account session… Edit, delete, or add keys. ZC1: values are auto-decoded for inspection.</p>
+<div class="row"><button id="storageRefresh">↻ Refresh</button><button id="storageAdd">＋ New key</button><button id="storageClearAll" class="danger">🧹 Clear ALL game data</button></div>
+<div id="storageList"></div>
+</div>
+</section>
+
+</div></main>
+
+<script>
+'use strict';
+// ---------- Constants ----------
+const WORKERS = {
+  tracks: 'https://racing-track-board-api.ga1010.workers.dev',
+  mods: 'https://racing-mods-board-api.ga1010.workers.dev',
+  accounts: 'https://racing-account-api.ga1010.workers.dev',
+  clubs: 'https://racing-clubs-api.ga1010.workers.dev',
+  leaderboard: 'https://racing-leaderboard-api.ga1010.workers.dev',
+  competitions: 'https://racing-competitions-api.ga1010.workers.dev',
+};
+const COMP_TIERS = [
+  { tier: 1, min: 5, max:  20, fee:  500 },{ tier: 2, min:  8,max:  20,fee:  1500 },{ tier:  3,min:  10,max:  20,fee:  5000 },
+  { tier:  4,min:  20,max:  35,fee:  7000 },{ tier:  5,min:  30,max:  45,fee:  14000 },{ tier:  6,min:  45,max:  60,fee:  25000 },
+  { tier:  7,min:  60,max:  75,fee:  40000 },{ tier:  8,min:  75,max:  90,fee:  70000 },{ tier:  9,max:  99,fee:  99000 },
+];
+let adminToken = sessionStorage.getItem('racing-admin-token-v1') || '';
+const COMP = 'racing-competitions-v4';
+let compSeed = '';
+let lsCache = [];
+let roomsCache = [];
+
+// ---------- Helpers ----------
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function fmtNum(n) { return Number(n || 0).toLocaleString(); }
+function timeAgo(ts) { if (!ts) return '—'; const s = Math.floor((Date.now() - ts)/1000); if (s < 60) return s + 's ago'; if (s < 3600) return Math.floor(s/60) + 'm ago'; if (s < 86400) return Math.floor(s/3600) + 'h ago'; return Math.floor(s/86400) + 'd ago'; }
+function setStatus(id, msg, isErr) { const el = $(id); if (!el) return; el.textContent = msg; el.className = isErr ? 'status err' : 'status'; }
+async function api(url, opts = {}) {
+  const headers = { ...(opts.headers || {}), 'Content-Type': 'application/json' };
+  if (opts.token) headers['X-Admin-Token'] = opts.token;
+  const res = await fetch(url, { ...opts, headers });
+  let body = null; const text = await res.text(); try { body = JSON.parse(text); } catch { body = text; }
+  return { ok: res.ok, status: res.status, body };
+}
+function pretty(v) { return typeof v === 'string' ? v : JSON.stringify(v, null, 2); }
+function decodeStoredValue(raw) {
+  if (typeof raw !== 'string') return { kind: typeof raw, value: raw };
+  if (raw.startsWith('ZC1:')) {
+    try {
+      const dec = ModuleStorage?.decompressString ? ModuleStorage.decompressString(raw) : raw;
+      if (dec !== raw) return { kind: 'ZC1 compressed', value: dec };
+    } catch { /* fall through */ }
+  }
+  return { kind: 'raw', value: raw };
+}
+function snapshotStorage() {
+  const out = [];
+  for (let i =  0; i < localStorage.length; i++) {
+    const k = localStorage.key(i); out.push({ store: 'local', key: k, value: localStorage.getItem(k) });
+  }
+  for (let i =  0; i < sessionStorage.length; i++) {
+    const k = sessionStorage.key(i); out.push({ store: 'session', key: k, value: sessionStorage.getItem(k) });
+  }
+  return out;
+}
+
+// ---------- Tab switching ----------
+$('tabs').addEventListener('click', ev => {
+  const btn = ev.target.closest('.tab'); if (!btn) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === btn));
+  document.querySelectorAll('.tabview').forEach(v => v.classList.toggle('active', v.id === 'view-' + btn.dataset.tab));
+  if (btn.dataset.tab === 'tracks') loadTracks();
+  if (btn.dataset.tab === 'mods') loadMods();
+  if (btn.dataset.tab === 'coins') loadCoins();
+  if (btn.dataset.tab === 'clubs') loadClubs();
+  if (btn.dataset.tab === 'competitions') loadCompetitions();
+  if (btn.dataset.tab === 'rooms') loadRooms();
+  if (btn.dataset.tab === 'storage') renderStorage();
+});
+
+// ---------- Gate ----------
+async function unlock() {
+  const pw = $('passwordInput').value.trim();
+  if (!pw) { $('gateError').textContent = 'Enter the admin password.'; return; }
+  setStatus('gateError', 'Verifying…');
+  const res = await api(WORKERS.tracks + '/api/admin/verify', { method: 'GET', token: pw });
+  let ok = res.ok && res.body?.ok;
+  let usedProbe = false; let probe = null;
+  if (!ok && !res.ok && (res.status === 404 || res.status === 405)) {
+    usedProbe = true;
+    probe = await api(WORKERS.tracks + '/api/tracks/' + encodeURIComponent('admin-probe-' + Date.now()), { method: 'DELETE', token: pw });
+    ok = probe.ok && probe.body?.ok;
+  }
+  if (ok) {
+    adminToken = pw; sessionStorage.setItem('racing-admin-token-v1', pw);
+    $('gatePanel').hidden = true; $('app').hidden = false; $('tokenBadge').textContent = 'token ✓'; $('gateError').textContent = '';
+  } else {
+    $('gateError').textContent = 'Wrong password (or verify endpoint unreachable):' + ((usedProbe && probe) ? (probe.body?.error || probe.status) : (res.body?.error || res.status));
+  }
+}
+$('unlockBtn').addEventListener('click', unlock);
+$('passwordInput').addEventListener('keydown', ev => { if (ev.key === 'Enter') unlock(); });
+$('lockBtn').addEventListener('click', () => { sessionStorage.removeItem('racing-admin-token-v1'); adminToken = ''; $('app').hidden = true; $('gatePanel').hidden = false; $('passwordInput').value = ''; });
+
+(async () => {
+  if (adminToken) {
+    const res = await api(WORKERS.tracks + '/api/admin/verify', { method: 'GET', token: adminToken });
+    let ok = res.ok && res.body?.ok;
+    if (!ok && !res.ok && (res.status === 404 || res.status === 405)) {
+      const probe = await api(WORKERS.tracks + '/api/tracks/' + encodeURIComponent('admin-probe-' + Date.now()), { method: 'DELETE', token: adminToken });
+      ok = probe.ok && probe.body?.ok;
+    }
+    if (ok) { $('gatePanel').hidden = true; $('app').hidden = false; }
+    else { sessionStorage.removeItem('racing-admin-token-v1'); adminToken = ''; }
+  }
+})();
+
+// ---------- API Inspector ----------
+function logEv(el, cls, title, detail) {
+  const d = document.createElement('div'); d.className = 'panel'; d.style.cssText = 'padding:10px;margin:8px 0';
+  d.innerHTML = '<div style="font-weight:700;margin-bottom:4px">' + esc(title) + '</div><pre>' + esc(detail) + '</pre>';
+  if (cls) d.style.borderColor = cls;
+  el.prepend(d);
+}
+$('inspSend').addEventListener('click', async () => {
+  const log = $('inspLog');
+  const url = $('inspUrl').value.trim();
+  if (!url) return;
+  const method = $('inspMethod').value;
+  const bodyRaw = $('inspBody').value.trim();
+  let body; try { body = bodyRaw ? JSON.parse(bodyRaw) : undefined; } catch { logEv(log, 'rgba(255,150,150,.8)', '400 Bad JSON', $('inspBody').value); return; }
+  const opts = { method, token: $('inspAuth').checked ? adminToken : '' };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  logEv(log, 'rgba(120,200,255,.6)', method + ' ' + url, bodyRaw || '(no body)');
+  const t0 = performance.now();
+  try {
+    const res = await api(url, opts);
+    const ms = Math.round(performance.now() - t0);
+    logEv(log, res.ok ? 'rgba(120,255,170,.6)' : 'rgba(255,150,150,.8)', res.status + ' ' + ms + 'ms ' + url, pretty(res.body));
+  } catch (err) {
+    logEv(log, 'rgba(255,150,150,.8)', 'Network error — ' + err.message, url);
+  }
+});
+$('inspClear').addEventListener('click', () => { $('inspLog').innerHTML = ''; });
+document.querySelectorAll('[data-qurl]').forEach(b => b.addEventListener('click', () => { $('inspUrl').value = b.dataset.qurl; $('inspBody').value = ''; }));
+
+// ---------- Track Board ----------
+let trackEntries = [];
+async function loadTracks() {
+  $('tracksRefresh').disabled = true;
+  try {
+    const res = await api(WORKERS.tracks + '/api/tracks');
+    if (!res.ok) throw new Error(res.body?.error || res.status);
+    trackEntries = Array.isArray(res.body.entries) ? res.body.entries : [];
+    $('tracksSummary').textContent = trackEntries.length + ' entries';
+    renderTracks();
+  } catch (err) { setStatus('tracksSummary', 'Failed: ' + err.message, true); }
+  finally { $('tracksRefresh').disabled = false; }
+}
+function lbTrackIdFor(entry) {
+  try {
+    const parsed = new URL(entry.playUrl, location.href);
+    const normalized = normalizeTrackPath(parsed.pathname);
+    const q = new URLSearchParams();
+    const map = parsed.searchParams.get('map') || ''; const mods = parsed.searchParams.get('mods') || '';
+    if (map) q.set('map', map); if (mods) q.set('mods', mods);
+    const rawUrl = normalized + (q.toString() ? '?' + q.toString() : '');
+    return 'trk-' + hashTrackSeed('v4-url|' + rawUrl);
+  } catch { return ''; }
+}
+function normalizeTrackPath(p) {
+  const raw = String(p || '/');
+  if (raw === '/index.html') return '/';
+  if (raw.endsWith('/index.html')) return raw.slice(0, -11) + '/';
+  return raw;
+}
+function hashTrackSeed(v) { return fnv64Hex(v, 0xcbf29ce484222325n, 0x100000001b3n) + fnv64Hex(v, 0x84222325cbf29cen,  0x100000001c3n); }
+function fnv64Hex(v, h, prime) { let hash = h; for (const ch of v) { hash ^= BigInt(ch.charCodeAt(0)); hash = (hash * prime) & 0xffffffffffffffffn; } return hash.toString(16).padStart(16, '0'); }
+function renderTracks() {
+  const grid = $('tracksGrid'); grid.innerHTML = '';
+  if (!trackEntries.length) { grid.innerHTML = '<p class="sub">Board is empty.</p>'; return; }
+  for (const e of trackEntries) {
+    const card = document.createElement('div'); card.className = 'card';
+    const thumb = e.thumbnailDataUrl ? '<img class="thumb" src="' + esc(e.thumbnailDataUrl) + '" alt="">' : '<div class="thumb" style="display:flex;align-items:center;justify-content:center;color:var(--skid-muted);font-size:11px">no thumbnail</div>';
+    card.innerHTML = thumb + '<h3>' + esc(e.name) + '</h3>' +
+    '<div class="desc">' + esc(e.description || '') + '</div>' +
+    '<div class="meta">best ' + (e.bestLapSeconds != null ? Number(e.bestLapSeconds).toFixed(2) + 's' : '—') + ' · plays ' + fmtNum(e.sampleCount) + ' · views ' + fmtNum(e.viewCount) + ' · 👍' + fmtNum(e.thumbsUp) + ' 👎' + fmtNum(e.thumbsDown) + '</div>' +
+    '<div class="meta">' + esc(e.playUrl) + '</div>' +
+    '<div class="meta">by ' + esc(e.author || e.username || '?') + ' · ' + timeAgo(e.createdAt) + '</div>' +
+    '<div class="actions">' +
+    '<button class="small" data-act="edit" data-id="' + esc(e.id) + '">✏️ Edit</button>' +
+    '<button class="small" data-act="lb" data-id="' + esc(e.id) + '">View LB</button>' +
+    '<button class="small" data-act="copy" data-id="' + esc(e.id) + '">Copy link</button>' +
+    '<button class="small danger" data-act="del" data-id="' + esc(e.id) + '">🗑 Delete</button>' +
+    '</div>';
+    grid.appendChild(card);
+  }
+}
+$('tracksGrid').addEventListener('click', async ev => {
+  const btn = ev.target.closest('button[data-act]'); if (!btn) return;
+  const id = btn.dataset.id;
+  const e = trackEntries.find(x => x.id === id);
+  if (btn.dataset.act === 'copy') { navigator.clipboard?.writeText(e.playUrl || location.origin + '/index.html').catch(() => {}); setStatus('tracksSummary', 'Copied: ' + (e.playUrl || ''), false); return; }
+  if (btn.dataset.act === 'lb') { $('lbTrackId').value = lbTrackIdFor(e); document.querySelector('[data-tab="leaderboards"]').click(); fetchLeaderboard(); return; }
+  if (btn.dataset.act === 'del') {
+    if (!confirm('Delete track "' + (e.name || id) + '"? This removes it from the public board.')) return;
+    const res = await api(WORKERS.tracks + '/api/tracks/' + encodeURIComponent(id), { method: 'DELETE', token: adminToken });
+    if (res.ok) { loadTracks(); setStatus('tracksSummary', 'Deleted ' + id, false); } else { setStatus('tracksSummary', 'Delete failed: ' + (res.body?.error || res.status), true); }
+    return;
+  }
+  if (btn.dataset.act === 'edit') openTrackEditor(e);
+});
+function openTrackEditor(e) {
+  const grid = $('tracksGrid'); const existing = document.createElement('div'); existing.className = 'card'; existing.style.cssText = 'grid-column:1/-1;border-color:rgba(119,243,177,.45)';
+  const pid = 'trackEdit-' + e.id;
+  existing.innerHTML = '<h3>Edit: ' + esc(e.name) + '</h3>' +
+    '<label style="display:block;margin:6px 0 4px;font-weight:700;font-size:12px;color:#cfe0ff">Name</label><input id="' + pid + '-name" value="' + esc(e.name) + '">' +
+    '<label style="display:block;margin:6px 0 4px;font-weight:700;font-size:12px;color:#cfe0ff">Description</label><textarea id="' + pid + '-desc" rows="3">' + esc(e.description || '') + '</textarea>' +
+    '<label style="display:block;margin:6px 0 4px;font-weight:700;font-size:12px;color:#cfe0ff">Thumbnail data URL (leave blank to clear)</label><input id="' + pid + '-thumb" placeholder="data:image/...;base64,..." value="' + esc(e.thumbnailDataUrl || '') + '">' +
+    '<div class="actions"><button class="small" id="' + pid + '-save">💾 Save</button><button class="small" id="' + pid + '-cancel">Cancel</button></div>';
+  grid.prepend(existing);
+  $(pid + '-save').addEventListener('click', async () => {
+    const body = { name: $(pid + '-name').value, description: $(pid + '-desc').value };
+    const thumb = $(pid + '-thumb').value.trim(); if (thumb || e.thumbnailDataUrl) body.thumbnailDataUrl = thumb;
+    const res = await api(WORKERS.tracks + '/api/tracks/' + encodeURIComponent(e.id), { method: 'PATCH', body: JSON.stringify(body), token: adminToken });
+    if (res.ok) { loadTracks(); setStatus('tracksSummary', 'Saved ' + e.id, false); } else { setStatus('tracksSummary', 'Save failed: ' + (res.body?.error || res.status), true); existing.remove(); }
+  });
+  $(pid + '-cancel').addEventListener('click', () => existing.remove());
+}
+$('tracksRefresh').addEventListener('click', loadTracks);
+
+// ---------- Mods Board ----------
+let modEntries = [];
+async function loadMods() {
+  $('modsRefresh').disabled = true;
+  try {
+    const res = await api(WORKERS.mods + '/api/mods');
+    if (!res.ok) throw new Error(res.body?.error || res.status);
+    modEntries = Array.isArray(res.body.entries) ? res.body.entries : (Array.isArray(res.body.mods) ? res.body.mods : []);
+    $('modsSummary').textContent = modEntries.length + ' mods';
+    renderMods();
+  } catch (err) { setStatus('modsSummary', 'Failed: ' + err.message, true); }
+  finally { $('modsRefresh').disabled = false; }
+}
+function renderMods() {
+  const grid = $('modsGrid'); grid.innerHTML = '';
+  if (!modEntries.length) { grid.innerHTML = '<p class="sub">No mods shared yet.</p>'; return; }
+  for (const m of modEntries) {
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = '<h3>' + esc(m.name || m.displayName) + '</h3>' +
+    '<div class="desc">' + esc(m.description || m.summary || '') + '</div>' +
+    '<div class="meta">' + (m.author || m.creator || m.username || '?') + ' · installs ' + fmtNum(m.installs || m.installCount) + ' · 👍' + fmtNum(m.votesUp || 0) + ' 👎' + fmtNum(m.votesDown || 0) + ' · views ' + fmtNum(m.viewCount || 0) + '</div>' +
+    '<div class="meta">' + esc(m.id) + '</div>' +
+    '<div class="actions"><button class="small" data-act="json">View JSON</button>' +
+    '<button class="small danger" data-act="del">🗑 Delete</button></div>';
+    card.querySelector('[data-act="json"]').addEventListener('click', () => alert(pretty(m)));
+    card.querySelector('[data-act="del"]').addEventListener('click', async () => {
+      if (!confirm('Delete mod "' + (m.name || m.id) + '"? Removed from public mods board.')) return;
+      const res = await api(WORKERS.mods + '/api/mods/' + encodeURIComponent(m.id), { method: 'DELETE', token: adminToken });
+      if (res.ok) { loadMods(); setStatus('modsSummary', 'Deleted ' + m.id, false); } else { setStatus('modsSummary', 'Delete failed: ' + (res.body?.error || res.status), true); }
+    });
+    grid.appendChild(card);
+  }
+}
+$('modsRefresh').addEventListener('click', loadMods);
+
+// ---------- Coins ----------
+async function loadCoins() {
+  $('coinsRefresh').disabled = true;
+  try {
+    const res = await api(WORKERS.accounts + '/api/accounts/coins-leaderboard?limit=100');
+    if (!res.ok) throw new Error(res.body?.error || res.status);
+    const rows = Array.isArray(res.body.entries) ? res.body.entries : [];
+    $('coinsSummary').textContent = rows.length + ' players (scanned ' + fmtNum(res.body.scanned) + ')';
+    $('coinsBody').innerHTML = rows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.playerName) + '</td><td>' + esc(r.username) + '</td><td>' + fmtNum(r.coins) + '</td></tr>').join('');
+  } catch (err) { setStatus('coinsSummary', 'Failed: ' + err.message, true); }
+  finally { $('coinsRefresh').disabled = false; }
+}
+$('coinsRefresh').addEventListener('click', loadCoins);
+
+// ---------- Clubs ----------
+async function loadClubs() {
+  $('clubsRefresh').disabled = true;
+  try {
+    const res = await api(WORKERS.clubs + '/clubs');
+    if (!res.ok) throw new Error(res.body?.error || res.status);
+    const clubs = Array.isArray(res.body.clubs) ? res.body.clubs : [];
+    $('clubsSummary').textContent = clubs.length + ' clubs';
+    $('clubsList').innerHTML = clubs.map(c => '<div class="card" style="margin-bottom:10px"><h3>' + esc(c.displayName) + '</h3>' +
+      '<div class="meta">id ' + esc(c.clubId) + ' · owner <b>' + esc(c.ownerUsername) + '</b> · members ' + (Array.isArray(c.members) ? c.members.length : 0) + ' · public ' + (c.settings?.public ? 'yes' : 'no') + '</div>' +
+      '<div class="meta">' + esc(c.description || '') + '</div>' +
+      '<div class="meta">members: ' + esc((Array.isArray(c.members) ? c.members : []).join(', ')) + '</div></div>').join('');
+  } catch (err) { setStatus('clubsSummary', 'Failed: ' + err.message, true); }
+  finally { $('clubsRefresh').disabled = false; }
+}
+$('clubsRefresh').addEventListener('click', loadClubs);
+
+// ---------- Leaderboards ----------
+async function fetchLeaderboard() {
+  const trackId = $('lbTrackId').value.trim();
+  if (!trackId) return;
+  $('lbResult').innerHTML = '<p class="sub">Loading…</p>';
+  const res = await api(WORKERS.leaderboard + '/api/leaderboard?trackId=' + encodeURIComponent(trackId));
+  if (!res.ok) { $('lbResult').innerHTML = '<p class="status err">' + esc(res.body?.error || res.status) + '</p>'; return; }
+  const rows = Array.isArray(res.body.entries) ? res.body.entries : [];
+  if (!rows.length) { $('lbResult').innerHTML = '<p class="sub">No times yet on this track.</p>'; return; }
+  const best = rows.slice().sort((a,b) => Number(a.timeSeconds) - Number(b.timeSeconds))[0];
+  let html = '<p class="sub">' + rows.length + ' entries · best ' + Number(best.timeSeconds.toFixed(2)) + 's by ' + esc(best.name) + '</p>' +
+    '<table><thead><tr><th>#</th><th>Player</th><th>Time</th><th>Ghost</th></tr></thead><tbody>';
+    rows.forEach((r,i) => { html += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + Number(r.timeSeconds.toFixed(3)) + 's</td><td>' + (r.ghost && typeof r.ghost === 'object' ? ((Array.isArray(r.ghost.samples) ? r.ghost.samples.length : 0) + ' samples · ' + (r.ghost.car || '')) : (r.ghost ? String(r.ghost.length > 0 ? r.ghost.length : 0) + ' bytes' : '—')) + '</td></tr>'; });
+  html += '</tbody></table>';
+  $('lbResult').innerHTML = html;
+}
+$('lbFetch').addEventListener('click', fetchLeaderboard);
+$('lbRefresh').addEventListener('click', () => { const v = $('lbTrackId').value; if (v) fetchLeaderboard(); });
+
+// ---------- Competitions ----------
+function weekSeedFromDate(d) {
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const epoch = Date.UTC(2026, 0,  1);
+  const index = Math.floor((start - epoch) / (7 * 86400000));
+  return 'week' + (index + 1);
+}
+async function loadCompetitions() {
+  $('compRefresh').disabled = true;
+  try {
+    compSeed = weekSeedFromDate(new Date());
+    $('compSeedLabel').textContent = 'Weekly seed: ' + compSeed;
+    const out = [];
+    for (const t of COMP_TIERS) {
+      const res = await api(WORKERS.competitions + '/api/competitions/event?tier=' + t.tier + '&seed=' + encodeURIComponent(compSeed));
+      if (res.ok && res.body?.event) out.push({ tier: t.tier,fee: t.fee, event: res.body.event });
+    }
+    const grid = $('compGrid'); grid.innerHTML = '';
+    for (const row of out) {
+      const ev = row.event;
+      const best = Array.isArray(ev.leaderboard) && ev.leaderboard.length ? ev.leaderboard[0] : null;
+      grid.innerHTML += '<div class="card"><h3>Tier ' + row.tier + ' (fee ' + fmtNum(row.fee) + ')</h3>' +
+        '<div class="meta">pool ' + fmtNum(ev.pool) + ' · entries ' + fmtNum(ev.entries) + ' · settled ' + (ev.settled ? 'yes' : 'no') + '</div>' +
+        (ev.track ? '<div class="meta">track: ' + esc(ev.track.name) + '</div>' : '') +
+        (best ? '<div class="meta">leader: ' + esc(best.name) + ' @ ' + Number(best.time.toFixed(3)) + 's</div>' : '') +
+        '<button class="small" data-tier="' + row.tier + '">JSON</button></div>';
+    }
+    grid.querySelectorAll('[data-tier]').forEach(b => b.addEventListener('click', () => {
+      const row = out.find(o => o.tier === Number(b.dataset.tier));
+      alert(pretty(row.event));
+    }));
+  } catch (err) { setStatus('compSeedLabel', 'Failed: ' + err.message, true); }
+  finally { $('compRefresh').disabled = false; }
+}
+$('compRefresh').addEventListener('click', loadCompetitions);
+
+// ---------- Firebase Rooms ----------
+async function loadRooms() {
+  $('roomsRefresh').disabled = true;
+  try {
+    const res = await fetch('https://multirace-ff79f-default-rtdb.firebaseio.com/racing-rooms.json?_=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json().catch(() => ({}));
+    roomsCache = data && typeof data === 'object' ? data : {};
+    const codes = Object.keys(roomsCache).filter(k => roomsCache[k] != null);
+    $('roomsSummary').textContent = codes.length + ' live room(s)';
+    $('roomsList').innerHTML = codes.map(code => {
+      const r = roomsCache[code];
+      const host = r?.hostName || r?.host || r?.playerName || '';
+      const map = r?.mapId || r?.map || '';
+      const members = Array.isArray(r?.members) ? r.members.length : (r?.memberCount ?? '?');
+      const codeTxt = code.includes('.json') ? code.split('.')[0] : code;
+return '<div class="room"><b style="min-width:80px">' + esc(codeTxt) + '</b><span style="flex:1;min-width:0">' + esc(host) + (map ? ' · ' + esc(map) : '') + ' · ' + members + ' members</span>' +
+        '<button class="small" data-act="json" data-code="' + esc(codeTxt) + '">JSON</button>' +
+        '<button class="small danger" data-act="del" data-code="' + esc(codeTxt) + '">🗑 Delete</button></div>';
+    }).join('');
+    document.querySelectorAll('#roomsList [data-act]').forEach(b => b.addEventListener('click', async () => {
+      const code = b.dataset.code;
+      if (b.dataset.act === 'json') alert(pretty(roomsCache[code]));
+      else {
+        if (!confirm('Delete Firebase room ' + code + '? (Host code will stop working.')) return;
+        const del = await fetch('https://multirace-ff79f-default-rtdb.firebaseio.com/racing-rooms/' + encodeURIComponent(code) + '.json', { method: 'DELETE' } ).catch(() => null);
+        if (del && del.ok) { loadRooms(); } else { alert('Delete failed (RTDB rules deny?'); }
+      }
+    }));
+  } catch (err) { setStatus('roomsSummary', 'Failed: ' + err.message, true); }
+  finally { $('roomsRefresh').disabled = false; }
+}
+$('roomsRefresh').addEventListener('click', loadRooms);
+
+// ---------- Local Storage ----------
+function renderStorage() {
+  lsCache = snapshotStorage();
+  const list = $('storageList'); list.innerHTML = '';
+  if (!lsCache.length) { list.innerHTML = '<p class="sub">No saved data in this browser.</p>'; return; }
+  for (const item of lsCache) {
+    const dec = decodeStoredValue(item.value);
+    const decLen = typeof dec.value === 'string' ? dec.value.length : JSON.stringify(dec.value).length;
+    const valStr = dec.value === null || typeof dec.value === 'object' ? JSON.stringify(dec.value, null, 2) : String(dec.value);
+    const row = document.createElement('div'); row.className = 'ls-row';
+    row.innerHTML = '<div><div class="ls-key">' + esc(item.key) + '</div><span class="badge">' + esc(item.store) + '</span><span class="badge">' + esc(dec.kind) + '</span><span class="badge">' + fmtNum(decLen) + ' chars</span></div>' +
+      '<div class="ls-val">' + esc(valStr.slice(0, 3000)) + '</div>' +
+      '<div class="ls-btns"><button class="small" data-act="json">View JSON</button>' +
+      '<button class="small" data-act="edit">Edit</button>' +
+      '<button class="small danger" data-act="del">Delete</button></div>';
+    row.querySelector('[data-act="json"]').addEventListener('click', () => alert(pretty(dec.value)));
+    row.querySelector('[data-act="edit"]').addEventListener('click', () => {
+      const newVal = prompt('Edit value for ' + item.key + ':' , String(dec.value));
+      if (newVal == null) return;
+      try {
+        if (item.store === 'session') sessionStorage.setItem(item.key, newVal); else localStorage.setItem(item.key, newVal);
+        renderStorage();
+      } catch (err) { alert('Save failed: ' + err.message); }
+    });
+    row.querySelector('[data-act="del"]').addEventListener('click', () => {
+      if (!confirm('Delete ' + item.store + 'Storage key ' + item.key + '?')) return;
+      try {
+        if (item.store === 'session') sessionStorage.removeItem(item.key); else localStorage.removeItem(item.key);
+        renderStorage();
+      } catch (err) { alert('Delete failed: ' + err.message); }
+    });
+    list.appendChild(row);
+  }
+}
+$('storageRefresh').addEventListener('click', renderStorage);
+$('storageAdd').addEventListener('click', () => {
+  const key = prompt('New storage key:'); if (!key) return;
+  const store = confirm('Session storage? (Cancel = local)') ? 'session' : 'local';
+  const val = prompt('Value:' ) || '';
+  try { if (store === 'session') sessionStorage.setItem(key, val); else localStorage.setItem(key, val); renderStorage(); } catch (err) { alert('Save failed: ' + err.message); }
+});
+$('storageClearAll').addEventListener('click', () => {
+  if (!confirm('Delete ALL racing* game keys in local AND session storage? This cannot be undone.')) return;
+  let n =  0;
+  for (const item of lsCache) {
+    try { if (item.store === 'session') sessionStorage.removeItem(item.key); else localStorage.removeItem(item.key); n++; } catch {}
+  }
+  renderStorage(); alert('Cleared ' + n + ' keys.');
+});
+</script>
+</body>
+</html>
